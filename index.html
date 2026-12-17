@@ -14,12 +14,13 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; color: #F0FFF7; font-family: Georgia, "Times New Roman", serif;
-    background: var(--noche) url(img/fondo.jpg) center / cover fixed;
+    background: radial-gradient(circle at 50% 160px, #2A1F4A, #0B0816 70%) var(--noche);
   }
   .velo {
     min-height: 100vh; padding: 48px 20px 32px; display: flex; flex-direction: column; align-items: center;
-    background: radial-gradient(ellipse at 50% 0%, rgba(15,107,74,.55), rgba(5,3,10,.88) 60%, rgba(5,3,10,.96));
+    position: relative; isolation: isolate;
   }
+  #circulo { position: absolute; top: 0; left: 0; width: 100%; height: 640px; z-index: -1; pointer-events: none; opacity: .42; }
   header { text-align: center; max-width: 560px; }
   header img { display: block; margin: 0 auto; width: 104px; height: 104px; border-radius: 24px; box-shadow: 0 12px 32px rgba(0,0,0,.6); }
   .kicker { color: var(--verde); font-weight: 600; }
@@ -48,9 +49,11 @@
   footer a { color: inherit; }
   @media (prefers-reduced-motion: reduce) { .boton { transition: none; } .boton:hover { transform: none; } }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Runic&display=swap">
 </head>
 <body>
 <div class="velo">
+  <canvas id="circulo" aria-hidden="true"></canvas>
   <header>
     <img src="img/icono.png" alt="Ícono de Arcano">
     <h1>ARCANO</h1>
@@ -79,5 +82,90 @@
 
   <footer>Arcano · Sectal · <a href="https://mattezhes1.github.io/arcano-privacidad/">Política de privacidad</a></footer>
 </div>
+<script>
+// Port of the app's start screen (ArcanoScreen.kt: Arranque + circuloInvocacion).
+(() => {
+  const cv = document.getElementById('circulo'), g = cv.getContext('2d');
+  const ORO = '196,178,255', RUNAS = [...'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ'], SIGILOS = [...'ᛟᛉᛞᛗ'];
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ease = t => { // cubic-bezier(.45,0,.25,1), solved for x by bisection
+    let a = 0, b = 1, u = t;
+    for (let i = 0; i < 24; i++) { u = (a + b) / 2; const x = 3*(1-u)*(1-u)*u*.45 + 3*(1-u)*u*u*.25 + u*u*u; x < t ? a = u : b = u; }
+    return 3*(1-u)*u*u + u*u*u;
+  };
+  let W, H, cx, cy, R, k;
+  function medir() {
+    const d = devicePixelRatio || 1;
+    W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+    R = Math.min(W * 0.47, 300); cx = W / 2; cy = 48 + 120; k = R / 220;
+  }
+  const tramo = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+  function trazar(camino, largo, f, ancho, alfa = 1) {
+    if (f <= 0) return;
+    g.save(); g.lineCap = g.lineJoin = 'round';
+    g.setLineDash(f >= 1 ? [] : [largo * f, largo]);
+    g.strokeStyle = `rgba(${ORO},${.22 * alfa})`; g.lineWidth = ancho * 4.5 * k; g.stroke(camino);
+    g.strokeStyle = `rgba(${ORO},${alfa})`; g.lineWidth = ancho * k; g.stroke(camino);
+    g.restore();
+  }
+  function anillo(r) { const c = new Path2D(); c.arc(0, 0, r, -Math.PI / 2, 1.5 * Math.PI); return [c, 2 * Math.PI * r]; }
+  function estrella(r, salto) {
+    const c = new Path2D(); let largo = 0, prev;
+    for (let i = 0; i <= 9; i++) {
+      const a = (-90 + (i * salto % 9) * 40) * Math.PI / 180, q = [Math.cos(a) * r, Math.sin(a) * r];
+      i ? (c.lineTo(...q), largo += Math.hypot(q[0] - prev[0], q[1] - prev[1])) : c.moveTo(...q); prev = q;
+    }
+    return [c, largo];
+  }
+  function invocacion(p, giro) {
+    const f = tramo(p, 0, .3);
+    if (f > .001 && f < .999) {
+      const rr = R * (.6 + .8 * f), gr = g.createRadialGradient(0, 0, 0, 0, 0, rr), s = Math.sin(Math.PI * f);
+      gr.addColorStop(0, `rgba(255,255,255,${.7 * s})`); gr.addColorStop(.5, `rgba(${ORO},${.4 * s})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rr, 0, 7); g.fill();
+    }
+    const halo = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    halo.addColorStop(0, `rgba(${ORO},${.16 * tramo(p, .1, .5)})`); halo.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+    g.save(); g.rotate(giro);
+    trazar(...anillo(R * .85), tramo(p, .12, .4), 1.6);
+    const ru = tramo(p, .3, .55);
+    if (ru > 0) {
+      g.font = `${R * .085}px "Noto Sans Runic", "Segoe UI Historic", serif`; g.textAlign = 'center';
+      g.fillStyle = `rgba(${ORO},${ru})`; g.shadowColor = `rgb(${ORO})`; g.shadowBlur = R * .03;
+      for (let i = 0; i < 54; i++) { g.save(); g.rotate(i * 2 * Math.PI / 54); g.fillText(RUNAS[i % RUNAS.length], 0, -R * .875 + R * .085 * .35); g.restore(); }
+      g.shadowBlur = 0;
+    }
+    trazar(...estrella(R * .8, 4), tramo(p, .35, .75), 1.6, .75);
+    trazar(...estrella(R * .8, 2), tramo(p, .45, .85), 1.2, .45);
+    trazar(...anillo(R * .5), tramo(p, .65, .9), 1.2, .6);
+    const sg = tramo(p, .8, 1);
+    if (sg > 0) {
+      g.font = `${R * .13}px "Noto Sans Runic", "Segoe UI Historic", serif`; g.textAlign = 'center'; g.fillStyle = `rgba(${ORO},${sg})`;
+      SIGILOS.forEach((ch, i) => { const a = (-90 + i * 90) * Math.PI / 180; g.fillText(ch, Math.cos(a) * R * .62, Math.sin(a) * R * .62 + R * .13 * .35); });
+    }
+    g.restore();
+  }
+  let t0;
+  function cuadro(ahora) {
+    t0 ??= ahora;
+    const ms = quieto ? 1e9 : ahora - t0, traza = ease(tramo(ms, 100, 1000)), p = tramo(ms, 1000, 2500);
+    const giro = quieto ? 0 : (ms / 60000) * 2 * Math.PI;
+    g.clearRect(0, 0, W, H); g.save(); g.translate(cx, cy);
+    const [aro, largo] = anillo(R * .96);
+    if (p > 0) {
+      invocacion(p, giro);
+      g.lineWidth = 10 * k / 2.75; g.strokeStyle = `rgba(${ORO},.22)`; g.stroke(aro);
+      g.lineWidth = 3 * k / 2.75; g.strokeStyle = `rgb(${ORO})`; g.stroke(aro);
+    } else trazar(aro, largo, traza, 2.2);
+    g.restore();
+    if (!quieto) requestAnimationFrame(cuadro);
+  }
+  medir(); addEventListener('resize', medir);
+  requestAnimationFrame(cuadro);
+  // Runes appear once the font arrives; the static (reduced-motion) frame needs one redraw.
+  if (quieto && document.fonts) document.fonts.load('20px "Noto Sans Runic"', 'ᚠ').then(() => requestAnimationFrame(cuadro), () => {});
+})();
+</script>
 </body>
 </html>
