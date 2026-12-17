@@ -14,13 +14,13 @@
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; color: #F0FFF7; font-family: Georgia, "Times New Roman", serif;
-    background: radial-gradient(circle at 50% 160px, #2A1F4A, #0B0816 70%) var(--noche);
+    background: radial-gradient(circle at 50% 50vh, #2A1F4A, #0B0816 70%) fixed var(--noche);
   }
   .velo {
     min-height: 100vh; padding: 48px 20px 32px; display: flex; flex-direction: column; align-items: center;
     position: relative; isolation: isolate;
   }
-  #circulo { position: absolute; top: 0; left: 0; width: 100%; height: 640px; z-index: -1; pointer-events: none; opacity: .42; }
+  #circulo { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .42; }
   header { text-align: center; max-width: 560px; }
   header img { display: block; margin: 0 auto; width: 104px; height: 104px; border-radius: 24px; box-shadow: 0 12px 32px rgba(0,0,0,.6); }
   .kicker { color: var(--verde); font-weight: 600; }
@@ -97,7 +97,8 @@
   function medir() {
     const d = devicePixelRatio || 1;
     W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
-    R = Math.min(W * 0.47, 300); cx = W / 2; cy = 48 + 120; k = R / 220;
+    // Centred on the screen; on a tall phone it may overflow the sides so it stays big.
+    R = Math.max(Math.min(W, H) * 0.48, Math.min(W * 0.72, H * 0.4)); cx = W / 2; cy = H / 2; k = R / 220;
   }
   const tramo = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
   function trazar(camino, largo, f, ancho, alfa = 1) {
